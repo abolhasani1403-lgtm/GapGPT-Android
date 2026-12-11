@@ -45,7 +45,7 @@ def make_codes(tier, device, count=1, salt=DEFAULT_SALT):
     codes = []
     for _ in range(count):
         serial = "".join(random.choice(ALPHABET) for _ in range(6))
-        codes.append(PREFIX[tier] + serial + sign(serial, tier, device, salt))
+        codes.append(PREFIX[tier] + serial + sign(serial, PREFIX[tier], device, salt))
     return codes
 
 

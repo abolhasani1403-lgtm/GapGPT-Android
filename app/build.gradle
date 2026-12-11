@@ -2,6 +2,8 @@ plugins {
     id 'com.android.application' version '8.7.3'
 }
 
+apply from: rootProject.file('tools/decode-assets.gradle')
+
 android {
     namespace 'ir.gapchat.mobile'
     compileSdk 35

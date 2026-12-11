@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private View drawerOverlay;
     private LinearLayout main, drawer, transcript, attachStrip, chatList, composer;
-    private TextView brand, modelLabel, status, planLabel, planUsage, chatListTitle, archiveNote;
+    private TextView brand, modelLabel, status, planLabel, planUsage, chatListTitle, archiveNote, topPlan, topRemaining;
     private Button archiveButton;
     private EditText input;
     private ImageButton sendButton, attachButton;
@@ -219,6 +219,18 @@ public final class MainActivity extends Activity {
         drawerOverlay.setOnClickListener(v -> closeDrawer());
         root.addView(drawerOverlay, new FrameLayout.LayoutParams(-1, -1));
 
+        LinearLayout planStrip = row();
+        planStrip.setBackground(fill(0xffeaf2ee, 0));
+        planStrip.setPadding(dp(12), dp(5), dp(12), dp(5));
+        planStrip.setVisibility(View.GONE);
+        topPlan = label("", 12f, true);
+        topPlan.setTextColor(TEAL);
+        planStrip.addView(topPlan, new LinearLayout.LayoutParams(0, -2, 1));
+        topRemaining = label("", 11.5f, false);
+        topRemaining.setTextColor(MUTED);
+        planStrip.addView(topRemaining);
+        main.addView(planStrip, new LinearLayout.LayoutParams(-1, -2));
+
         LinearLayout top = column();
         top.setPadding(dp(10), dp(8), dp(10), dp(6));
         top.setBackgroundColor(WHITE);
@@ -351,7 +363,7 @@ public final class MainActivity extends Activity {
         planLabel = label("سطح: " + plans.label(), 12f, true);
         planLabel.setTextColor(TEAL);
         planRow.addView(planLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        planUsage = label(plans.remaining() + " از " + plans.limit() + " درخواست (" + plans.windowHours() + " ساعته)", 11f, false);
+        planUsage = label(plans.isPaid() ? plans.remainingText() : (plans.remaining() + " از " + plans.limit() + " درخواست (" + plans.windowHours() + " ساعته)"), 11f, false);
         planUsage.setTextColor(MUTED);
         planRow.addView(planUsage);
         drawer.addView(planRow);
@@ -1415,7 +1427,13 @@ public final class MainActivity extends Activity {
         sendButton.setAlpha(sendButton.isEnabled() ? 1f : .45f);
         if (planLabel != null) {
             planLabel.setText("سطح: " + plans.label());
-            planUsage.setText(plans.remaining() + " از " + plans.limit() + " درخواست (" + plans.windowHours() + " ساعته)");
+            planUsage.setText(plans.isPaid() ? plans.remainingText() : (plans.remaining() + " از " + plans.limit() + " درخواست (" + plans.windowHours() + " ساعته)"));
+        }
+        if (topPlan != null) {
+            boolean paid = plans.isPaid();
+            topPlan.setText("سطح " + plans.label());
+            topRemaining.setText(paid ? plans.remainingText() : (plans.remaining() + " از " + plans.limit() + " درخواست"));
+            planStrip.setVisibility(paid ? View.VISIBLE : View.GONE);
         }
         sendButton.setImageResource(busy ? R.drawable.ic_stop : R.drawable.ic_send);
         sendButton.setContentDescription(busy ? "توقف درخواست" : "ارسال پیام");

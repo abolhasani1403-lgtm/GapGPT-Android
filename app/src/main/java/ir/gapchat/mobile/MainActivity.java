@@ -645,16 +645,21 @@ public final class MainActivity extends Activity {
             : message, 12.5f, false);
         panel.addView(intro);
         LinearLayout deviceRow = row();
-        deviceRow.setBackground(fill(0xfff3f6f4, 9));
+        deviceRow.setBackground(fill(0xffeaf2ee, 9));
         deviceRow.setPadding(dp(9), dp(6), dp(9), dp(6));
-        deviceRow.addView(label("کد دستگاه: " + plans.deviceCode(), 11.5f, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView deviceValue = label(plans.deviceCode(), 15, true);
+        deviceValue.setTypeface(Typeface.MONOSPACE);
+        deviceValue.setTextColor(TEAL);
+        deviceValue.setGravity(Gravity.CENTER);
+        deviceValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+        deviceRow.addView(deviceValue, new LinearLayout.LayoutParams(0, -2, 1));
         deviceRow.addView(button("کپی", false, v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             clipboard.setPrimaryClip(ClipData.newPlainText("EAD", plans.deviceCode()));
             setStatus("کد دستگاه کپی شد.");
         }));
         panel.addView(deviceRow);
-        TextView deviceHint = label("این کد دستگاه را برای سازندهٔ کدها بفرستید تا کد مخصوص همین گوشی ساخته شود.", 11f, false);
+        TextView deviceHint = label("این هشت کاراکتر را برای سازندهٔ کدها بفرستید تا کد مخصوص همین گوشی ساخته شود.", 11f, false);
         deviceHint.setTextColor(MUTED);
         panel.addView(deviceHint);
         TextView formatHint = label("قالب کد: ۱۵ نویسه و بدون فاصله — سه نویسهٔ اول سطح (PRO برای پرو و PLS برای پلاس)، شش نویسهٔ تصادفی و شش نویسهٔ امضا.", 11f, false);
@@ -662,7 +667,7 @@ public final class MainActivity extends Activity {
         panel.addView(formatHint);
         EditText field = new EditText(this);
         field.setTypeface(regular);
-        field.setHint("PRO123456ABCDEF");
+        field.setHint("کد ۱۵ کاراکتری فعال‌سازی را وارد کنید");
         field.setTextDirection(View.TEXT_DIRECTION_LTR);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
@@ -1157,16 +1162,39 @@ public final class MainActivity extends Activity {
         TextView who = label(from, 11, true);
         who.setTextColor(TEAL);
         card.addView(who);
-        if (user && attachments != null && !attachments.isEmpty()) {
-            card.addView(attachmentCard(attachments, null, null));
+        formulaCount = 0;
+        try {
+            if (user && attachments != null && !attachments.isEmpty()) {
+                card.addView(attachmentCard(attachments, null, null));
+            }
+            if (text != null && !text.isEmpty()) addRich(card, text);
+            if (file != null && !file.isEmpty()) addMedia(card, file, mime == null ? "" : mime);
+        } catch (Throwable t) {
+            android.util.Log.e("GapGPT", "bubble rendering failed", t);
+            TextView broken = label("نمایش کامل این پاسخ ممکن نشد.", 12.5f, false);
+            broken.setTextColor(MUTED);
+            card.addView(broken);
         }
-        if (text != null && !text.isEmpty()) addRich(card, text);
-        if (file != null && !file.isEmpty()) addMedia(card, file, mime == null ? "" : mime);
     }
 
     private static final java.util.regex.Pattern CHART_BLOCK = java.util.regex.Pattern.compile("(?s)```gap-chart[ \\t]*\\n(.*?)\\n[ \\t]*```");
 
+    private static final java.util.regex.Pattern LATEX_BLOCK = java.util.regex.Pattern.compile("(?s)```(?:latex|tex|math)\s*\n(.*?)```");
+    private int formulaCount = 0;
+
     private void addRich(LinearLayout card, String text) {
+        java.util.regex.Matcher latex = LATEX_BLOCK.matcher(text);
+        int cursor = 0;
+        while (latex.find()) {
+            addChartPart(card, text.substring(cursor, latex.start()));
+            addFormula(card, latex.group(1).trim(), false);
+            cursor = latex.end();
+        }
+        addChartPart(card, text.substring(cursor));
+    }
+
+    /** Renders the gap-chart blocks of a section and the remaining text. */
+    private void addChartPart(LinearLayout card, String text) {
         java.util.regex.Matcher matcher = CHART_BLOCK.matcher(text);
         int cursor = 0;
         while (matcher.find()) {
@@ -1249,6 +1277,18 @@ public final class MainActivity extends Activity {
     }
 
     private void addFormula(LinearLayout card, String formula, boolean inline) {
+        if (formula == null || formula.trim().isEmpty()) return;
+        if (formulaCount >= 12) {
+            // Too many formulas in one answer: show the rest as plain text.
+            TextView raw = label(formula.trim(), 11.5f, false);
+            raw.setTypeface(Typeface.MONOSPACE);
+            raw.setTextDirection(View.TEXT_DIRECTION_LTR);
+            raw.setTextColor(0xff4a3b28);
+            raw.setPadding(dp(6), dp(4), dp(6), dp(4));
+            card.addView(raw);
+            return;
+        }
+        formulaCount++;
         card.addView(MathView.create(this, formula.trim(), inline));
     }
 
@@ -1302,7 +1342,15 @@ public final class MainActivity extends Activity {
             options.inSampleSize = 1;
             while (Math.max(options.outHeight, options.outWidth) / options.inSampleSize > 480) options.inSampleSize *= 2;
             options.inJustDecodeBounds = false;
-            Bitmap bitmap = BitmapFactory.decodeFile(path.getPath(), options);
+            Bitmap bitmap = null;
+            try {
+                bitmap = BitmapFactory.decodeFile(path.getPath(), options);
+            } catch (OutOfMemoryError error) {
+                android.util.Log.w("GapGPT", "image too large to decode", error);
+                options.inSampleSize *= 4;
+                try { bitmap = BitmapFactory.decodeFile(path.getPath(), options); }
+                catch (Throwable ignored) { }
+            }
             if (bitmap != null) {
                 ImageView picture = new ImageView(this);
                 picture.setContentDescription("تصویر پاسخ مدل");

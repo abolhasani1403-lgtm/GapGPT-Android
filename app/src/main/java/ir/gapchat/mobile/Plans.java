@@ -178,7 +178,7 @@ final class Plans {
 
     /** Validates an activation code and unlocks the plan it carries. */
     Activation activate(String raw) {
-        String code = raw == null ? "" : raw.trim();
+        String code = raw == null ? "" : raw.trim().replace(" ", "").replace("\u200c", "");
         if (code.length() != CODE_LENGTH) return new Activation(false, null, "کد باید ۱۵ نویسه باشد.");
         for (int i = 0; i < code.length(); i++) {
             if (ALPHABET.indexOf(code.charAt(i)) < 0) return new Activation(false, null, "کد شامل نویسهٔ نامعتبر است.");
@@ -188,7 +188,7 @@ final class Plans {
         String serial = code.substring(3, 9);
         String signature = code.substring(9, 15);
         if (!signature.equals(sign(serial, prefixOf(tier)))) {
-            return new Activation(false, null, "این کد برای این گوشی ساخته نشده یا نامعتبر است.");
+            return new Activation(false, null, "امضای کد نمی‌خواند: کد را با همین «کد دستگاه» (۸ کاراکتر) ساخته‌اید؟ اگر کد را برای گوشی دیگری ساخته‌اید، در آن گوشی کار می‌کند.");
         }
         if (usedCodes().contains(code)) return new Activation(false, null, "این کد قبلاً استفاده شده است.");
         Set<String> used = usedCodes();

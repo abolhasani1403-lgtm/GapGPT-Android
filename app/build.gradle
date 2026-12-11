@@ -65,6 +65,8 @@ def plusLimit = (project.findProperty('gapgptPlusDailyLimit') ?: '15').toString(
 def plusWindow = (project.findProperty('gapgptPlusWindowHours') ?: '6').toString().trim()
 def proLimit = (project.findProperty('gapgptProDailyLimit') ?: '30').toString().trim()
 def proWindow = (project.findProperty('gapgptProWindowHours') ?: '6').toString().trim()
+def ultraLimit = (project.findProperty('gapgptUltraDailyLimit') ?: '100').toString().trim()
+def ultraWindow = (project.findProperty('gapgptUltraWindowHours') ?: '6').toString().trim()
 
 def generated = file("$buildDir/generated/gapgpt")
 generated.mkdirs()
@@ -76,7 +78,8 @@ new File(generated, 'plans.json').setText(
     '{"salt":"' + licenceSalt + '",'
     + '"freeModels":"' + freeModels + '","freeDailyLimit":' + freeLimit + ',"freeWindowHours":' + freeWindow + ','
     + '"plusModels":"' + plusModels + '","plusDailyLimit":' + plusLimit + ',"plusWindowHours":' + plusWindow + ','
-    + '"proDailyLimit":' + proLimit + ',"proWindowHours":' + proWindow + '}', 'UTF-8')
+    + '"proDailyLimit":' + proLimit + ',"proWindowHours":' + proWindow + ','
+    + '"ultraDailyLimit":' + ultraLimit + ',"ultraWindowHours":' + ultraWindow + '}', 'UTF-8')
 android.sourceSets.main.assets.srcDirs += generated
 
 dependencies {

@@ -41,6 +41,12 @@ def sign(serial, tier, device, salt=DEFAULT_SALT):
     return base62(digest, 6)
 
 
+def clean_device(value):
+    """Accepts a pasted device code, even with extra words around it."""
+    chars = [c for c in value.upper() if c in ALPHABET]
+    return "".join(chars)[-8:]
+
+
 def make_codes(tier, device, count=1, salt=DEFAULT_SALT):
     codes = []
     for _ in range(count):
@@ -56,6 +62,7 @@ def main(argv):
     salt = argv[4] if len(argv) > 4 else DEFAULT_SALT
     if tier not in PREFIX:
         raise SystemExit("tier must be FREE, PLUS or PRO")
+    device = clean_device(device)
     if len(device) != 8:
         raise SystemExit("the device code of the phone (8 characters) is required")
     for code in make_codes(tier, device, count, salt):

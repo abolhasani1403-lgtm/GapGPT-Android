@@ -5,6 +5,7 @@ import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
@@ -21,7 +22,7 @@ final class MathView {
 
     private MathView() { }
 
-    static View create(Context context, String formula) {
+    static View create(Context context, String formula, boolean inline) {
         LinearLayout holder = new LinearLayout(context);
         holder.setOrientation(LinearLayout.VERTICAL);
         holder.setGravity(Gravity.CENTER);
@@ -35,7 +36,7 @@ final class MathView {
         web.getSettings().setLoadWithOverviewMode(false);
         holder.addView(web, new LinearLayout.LayoutParams(-1, dp(context, 52)));
 
-        final TextView fallback = fallback(context, formula);
+        final TextView fallback = fallback(context, formula, inline);
         fallback.setVisibility(View.GONE);
         holder.addView(fallback, new LinearLayout.LayoutParams(-1, -2));
 
@@ -61,11 +62,11 @@ final class MathView {
                 }
             }
         });
-        web.loadDataWithBaseURL(BASE, page(formula), "text/html", "utf-8", null);
+        web.loadDataWithBaseURL(BASE, page(formula, inline), "text/html", "utf-8", null);
         return holder;
     }
 
-    private static TextView fallback(Context context, String formula) {
+    private static TextView fallback(Context context, String formula, boolean inline) {
         TextView view = new TextView(context);
         view.setTypeface(Typeface.MONOSPACE);
         view.setTextSize(12);
@@ -76,8 +77,11 @@ final class MathView {
         return view;
     }
 
-    private static String page(String formula) {
+    private static String page(String formula, boolean inline) {
         String escaped = formula.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        String script = inline
+            ? "katex.render(el.textContent,el,{displayMode:false,throwOnError:false});"
+            : "renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true}],throwOnError:false});";
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             + "<link rel=\"stylesheet\" href=\"" + BASE + "katex.min.css\">"
             + "<script defer src=\"" + BASE + "katex.min.js\"></script>"
@@ -85,7 +89,8 @@ final class MathView {
             + "</head><body style=\"margin:0;background:transparent;\">"
             + "<div id=\"formula\">" + escaped + "</div>"
             + "<script>window.addEventListener('load',function(){"
-            + "try{renderMathInElement(document.getElementById('formula'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}"
+            + "var el=document.getElementById('formula');"
+            + "try{" + script + "}catch(e){}"
             + "});</script></body></html>";
     }
 

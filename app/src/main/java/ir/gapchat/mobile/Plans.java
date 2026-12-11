@@ -187,7 +187,7 @@ final class Plans {
         if (tier == null) return new Activation(false, null, "سطح داخل کد شناخته نشد.");
         String serial = code.substring(3, 9);
         String signature = code.substring(9, 15);
-        if (!signature.equals(sign(serial, tier))) {
+        if (!signature.equals(sign(serial, prefixOf(tier)))) {
             return new Activation(false, null, "این کد برای این گوشی ساخته نشده یا نامعتبر است.");
         }
         if (usedCodes().contains(code)) return new Activation(false, null, "این کد قبلاً استفاده شده است.");
@@ -216,6 +216,13 @@ final class Plans {
         if (PRO.equals(tier)) return "پرو";
         if (PLUS.equals(tier)) return "پلاس";
         return "رایگان";
+    }
+
+    /** The visible three letter prefix of a plan, for example PRO. */
+    private static String prefixOf(String tier) {
+        if (PRO.equals(tier)) return PREFIX_PRO;
+        if (PLUS.equals(tier)) return PREFIX_PLUS;
+        return PREFIX_FREE;
     }
 
     /** Six characters of the signature over tier, device code and serial. */

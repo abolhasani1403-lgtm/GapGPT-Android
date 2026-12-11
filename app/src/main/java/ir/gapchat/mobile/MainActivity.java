@@ -61,6 +61,7 @@ public final class MainActivity extends Activity {
     private View drawerOverlay;
     private LinearLayout main, drawer, transcript, attachStrip, chatList, composer;
     private TextView brand, modelLabel, status, planLabel, planUsage, chatListTitle, archiveNote, topPlan, topRemaining;
+    private LinearLayout planStrip;
     private Button archiveButton;
     private EditText input;
     private ImageButton sendButton, attachButton;
@@ -219,7 +220,7 @@ public final class MainActivity extends Activity {
         drawerOverlay.setOnClickListener(v -> closeDrawer());
         root.addView(drawerOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout planStrip = row();
+        planStrip = row();
         planStrip.setBackground(fill(0xffeaf2ee, 0));
         planStrip.setPadding(dp(12), dp(5), dp(12), dp(5));
         planStrip.setVisibility(View.GONE);
@@ -1305,28 +1306,102 @@ public final class MainActivity extends Activity {
     }
 
     /** True for a line that is clearly a formula, for example \int x^2\,dx=\frac{x^3}{3}+C */
-    private static boolean isBareMath(String line) {
-        String trimmed = line.trim();
-        if (trimmed.isEmpty()) return false;
-        if (trimmed.startsWith("```")) return false;
-        for (int i = 0; i < trimmed.length(); i++) {
-            char c = trimmed.charAt(i);
-            if (c >= 0x0600 && c <= 0x06FF) return false;
-        }
-        return trimmed.matches(".*\\\\[a-zA-Z]+.*");
+/** One piece of a line: either plain text or a formula. */
+    private static final class Segment {
+        final boolean math;
+        final String text;
+        Segment(boolean math, String text) { this.math = math; this.text = text; }
     }
 
+    /** Characters that can appear inside a formula. */
+    private static boolean isMathChar(char c) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) return true;
+        switch (c) {
+            case '+': case '-': case '*': case '/': case '^': case '_': case '=': case '<': case '>':
+            case '(': case ')': case '{': case '}': case '[': case ']': case '|': case '.': case ',':
+            case ':': case '~': case '!': case '\\': case '\'': case '"':
+                return true;
+            default:
+                return c == '−' || c == '×' || c == '÷' || c == '≈' || c == '≤' || c == '≥' || c == '≠'
+                    || c == '√' || c == '∫' || c == '∑' || c == 'π' || c == 'Δ' || c == 'Ω' || c == '→' || c == '²' || c == '³' || c == '°';
+        }
+    }
+
+    /** A run of formula characters counts as a formula when it looks like one. */
+    private static boolean looksLikeMath(String run) {
+        if (run.isEmpty()) return false;
+        for (int i = 0; i + 1 < run.length(); i++) {
+            if (run.charAt(i) == '\\' && Character.isLetter(run.charAt(i + 1))) return true;
+        }
+        boolean equal = run.indexOf('=') >= 0;
+        boolean power = run.indexOf('^') >= 0 || run.indexOf('_') >= 0;
+        boolean digit = false;
+        for (int i = 0; i < run.length(); i++) if (run.charAt(i) >= '0' && run.charAt(i) <= '9') { digit = true; break; }
+        if (power && (equal || digit)) return true;
+        if (equal && digit) return true;
+        return false;
+    }
+
+    /** Splits a line into plain text and formula parts. */
+    private static List<Segment> splitLine(String line) {
+        List<Segment> segments = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean currentMath = false;
+        int i = 0;
+        while (i < line.length()) {
+            if (!isMathChar(line.charAt(i))) {
+                if (current.length() > 0 && currentMath) {
+                    segments.add(new Segment(true, current.toString()));
+                    current = new StringBuilder();
+                    currentMath = false;
+                }
+                current.append(line.charAt(i));
+                i++;
+                continue;
+            }
+            int start = i;
+            while (i < line.length() && isMathChar(line.charAt(i))) i++;
+            String run = line.substring(start, i);
+            boolean mathRun = looksLikeMath(run);
+            if (current.length() > 0 && mathRun == currentMath) {
+                current.append(run);
+            } else {
+                if (current.length() > 0) segments.add(new Segment(currentMath, current.toString()));
+                current = new StringBuilder(run);
+                currentMath = mathRun;
+            }
+        }
+        if (current.length() > 0) segments.add(new Segment(currentMath, current.toString()));
+        return segments;
+    }
+
+    /**
+     * Renders a block of text. Formulas are typeset even when the model writes
+     * them without delimiters, and fenced code blocks stay literal.
+     */
     private void addPlain(LinearLayout card, String raw) {
         if (raw == null || raw.trim().isEmpty()) return;
+        String[] lines = raw.split("\n", -1);
         StringBuilder buffer = new StringBuilder();
-        for (String line : raw.split("\\n", -1)) {
-            if (isBareMath(line)) {
-                if (buffer.length() > 0) { addHtml(card, buffer.toString()); buffer.setLength(0); }
-                addFormula(card, line.trim(), false);
-            } else {
-                if (buffer.length() > 0) buffer.append('\n');
+        boolean inFence = false;
+        for (int index = 0; index < lines.length; index++) {
+            String line = lines[index];
+            if (line.trim().startsWith("```")) {
+                inFence = !inFence;
                 buffer.append(line);
+            } else if (inFence) {
+                buffer.append(line);
+            } else {
+                for (Segment segment : splitLine(line)) {
+                    if (segment.math) {
+                        if (buffer.length() > 0) { addHtml(card, buffer.toString()); buffer.setLength(0); }
+                        addFormula(card, segment.text.trim(), false);
+                    } else {
+                        buffer.append(segment.text);
+                    }
+                }
             }
+            if (index < lines.length - 1) buffer.append('\n');
         }
         if (buffer.length() > 0) addHtml(card, buffer.toString());
     }

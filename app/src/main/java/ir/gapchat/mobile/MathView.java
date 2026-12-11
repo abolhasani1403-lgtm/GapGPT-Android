@@ -109,9 +109,9 @@ final class MathView {
 
     private static String page(String formula, boolean inline) {
         String escaped = formula.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        String script = inline
-            ? "katex.render(el.textContent,el,{displayMode:false,throwOnError:false});"
-            : "renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true}],throwOnError:false});";
+        // The formula is handed over already unwrapped, so it is rendered directly.
+        // Relying on the delimiters alone would leave a bare formula untouched.
+        String script = "katex.render(el.textContent,el,{displayMode:" + (inline ? "false" : "true") + ",throwOnError:false});";
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             + "<link rel=\"stylesheet\" href=\"" + BASE + "katex.min.css\">"

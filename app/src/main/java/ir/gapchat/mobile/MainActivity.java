@@ -60,7 +60,8 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private View drawerOverlay;
     private LinearLayout main, drawer, transcript, attachStrip, chatList, composer;
-    private TextView brand, modelLabel, status, planLabel, planUsage;
+    private TextView brand, modelLabel, status, planLabel, planUsage, chatListTitle, archiveNote;
+    private Button archiveButton;
     private EditText input;
     private ImageButton sendButton, attachButton;
     private ScrollView scroll;
@@ -368,11 +369,19 @@ public final class MainActivity extends Activity {
         drawer.addView(recallRow, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout heading = row();
-        TextView headingLabel = label("گفت‌وگوها", 13.5f, true);
-        heading.addView(headingLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        heading.addView(button("آرشیو", false, v -> { archivedView = !archivedView; refreshChatList(); }));
+        chatListTitle = label("گفت‌وگوها", 13.5f, true);
+        chatListTitle.setOnClickListener(v -> { archivedView = !archivedView; refreshChatList(); });
+        heading.addView(chatListTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        archiveButton = button("آرشیو", false, v -> { archivedView = !archivedView; refreshChatList(); });
+        heading.addView(archiveButton);
         heading.addView(button("فعال‌سازی", false, v -> { closeDrawer(); activateDialog(""); }));
         drawer.addView(heading);
+
+        archiveNote = label("", 11f, false);
+        archiveNote.setTextColor(0xff8a5f2e);
+        archiveNote.setVisibility(View.GONE);
+        archiveNote.setPadding(dp(4), 0, dp(4), dp(2));
+        drawer.addView(archiveNote);
 
         chatList = column();
         ScrollView chatScroll = new ScrollView(this);
@@ -397,6 +406,14 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshChatList() {
+        if (chatListTitle != null) {
+            chatListTitle.setText(archivedView ? "آرشیو" : "گفت‌وگوها");
+            chatListTitle.setTextColor(archivedView ? 0xff7a5c34 : INK);
+            archiveButton.setText(archivedView ? "بازگشت" : "آرشیو");
+            archiveButton.setBackground(fill(archivedView ? 0xffefe0c9 : 0x00000000, 9));
+            archiveNote.setVisibility(archivedView ? View.VISIBLE : View.GONE);
+            archiveNote.setText(archivedView ? "نمای آرشیو: گفت‌وگوهای بایگانی‌شده. برای دیدن گفت‌وگوهای جاری، روی «بازگشت» بزنید." : "");
+        }
         chatList.removeAllViews();
         List<Archive.Chat> chats = archive.chats(archivedView);
         for (Archive.Chat item : chats) {
@@ -640,9 +657,12 @@ public final class MainActivity extends Activity {
         TextView deviceHint = label("این کد دستگاه را برای سازندهٔ کدها بفرستید تا کد مخصوص همین گوشی ساخته شود.", 11f, false);
         deviceHint.setTextColor(MUTED);
         panel.addView(deviceHint);
+        TextView formatHint = label("قالب کد: ۱۵ نویسه و بدون فاصله — سه نویسهٔ اول سطح (PRO برای پرو و PLS برای پلاس)، شش نویسهٔ تصادفی و شش نویسهٔ امضا.", 11f, false);
+        formatHint.setTextColor(MUTED);
+        panel.addView(formatHint);
         EditText field = new EditText(this);
         field.setTypeface(regular);
-        field.setHint("EAD-PLUS-XXXXXXXX-00");
+        field.setHint("PRO123456ABCDEF");
         field.setTextDirection(View.TEXT_DIRECTION_LTR);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
@@ -1232,7 +1252,34 @@ public final class MainActivity extends Activity {
         card.addView(MathView.create(this, formula.trim(), inline));
     }
 
+    /** True for a line that is clearly a formula, for example \int x^2\,dx=\frac{x^3}{3}+C */
+    private static boolean isBareMath(String line) {
+        String trimmed = line.trim();
+        if (trimmed.isEmpty()) return false;
+        if (trimmed.startsWith("```")) return false;
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) return false;
+        }
+        return trimmed.matches(".*\\\\[a-zA-Z]+.*");
+    }
+
     private void addPlain(LinearLayout card, String raw) {
+        if (raw == null || raw.trim().isEmpty()) return;
+        StringBuilder buffer = new StringBuilder();
+        for (String line : raw.split("\\n", -1)) {
+            if (isBareMath(line)) {
+                if (buffer.length() > 0) { addHtml(card, buffer.toString()); buffer.setLength(0); }
+                addFormula(card, line.trim(), false);
+            } else {
+                if (buffer.length() > 0) buffer.append('\n');
+                buffer.append(line);
+            }
+        }
+        if (buffer.length() > 0) addHtml(card, buffer.toString());
+    }
+
+    private void addHtml(LinearLayout card, String raw) {
         if (raw == null || raw.trim().isEmpty()) return;
         TextView view = new TextView(this);
         view.setTypeface(regular);
